@@ -3,7 +3,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as L from './labels.js';
 import * as F from './freezerLabels.js';
-import { LABEL_TURN, bin, bottle, clear, cylinder, group, jar, lathe, part, place, scatter, silhouette, solid, sticker, taperedBox } from './kit.js';
+import { DRAWER } from './drawer.js';
+import { rockIcePile, zipBag } from './bags.js';
+import { LABEL_TURN, bin, bottle, clear, cylinder, group, jar, lathe, part, place, scatter, silhouette, solid, sticker, taperedBox, tumble } from './kit.js';
 
 // 냉동실 안과 문에 들어가는 것들. 봉지·상자·쟁반은 모두 +z가 앞면이고 바닥이 y = 0이다.
 const { lerp } = THREE.MathUtils;
@@ -36,27 +38,7 @@ function pouchGeometry(w, h, d, { standing = false, crumple = 0.003, seed = 1 } 
 
 const pouch = (w, h, d, material, options) => part(pouchGeometry(w, h, d, options), [material, material]);
 
-// 모서리가 거친 얼음 덩어리
-function chunk(size, seed) {
-  const geometry = new THREE.IcosahedronGeometry(size, 1);
-  const p = geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) { // 같은 자리의 꼭짓점은 같은 만큼 움직여야 틈이 생기지 않는다
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const k = 1 + 0.2 * Math.sin((x * 3 + y * 5 + z * 7) / size + seed * 2.3);
-    p.setXYZ(i, x * k, y * k, z * k);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-const tumble = (geometry, i, x, y, z) => geometry
-  .applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(scatter(i, 1) * 6, scatter(i, 2) * 6, scatter(i, 3) * 6)))
-  .translate(x, y, z);
-
 const iceMaterial = solid('#d9f0fb', 0.12, { transparent: true, opacity: 0.82 });
-const paleIce = solid('#f3fbff', 0.3, { flatShading: true });
-const blueIce = solid('#bfe2f4', 0.16, { flatShading: true });
-const film = clear('#eef8fb', 0.22);
 
 // ---------- 얼음칸
 
@@ -97,23 +79,6 @@ function iceTray() {
     part(taperedBox(w - 0.008, h - 0.012, d - 0.008, 0.004, 0.92), tray, 0, 0, -d / 2),
     part(mergeGeometries(ice), solid('#e4f5fc', 0.15)),
   );
-}
-
-function rockIceBag(seed) {
-  const w = 0.205, h = 0.225, d = 0.1;
-  const ice = [[], []];
-  for (let i = 0; i < 46; i++) {
-    const n = i + seed * 50, u = spread(n, 4) * 1.5, t = 0.1 + scatter(n, 5) * 0.6;
-    const room = Math.sqrt(1 - Math.abs(u) ** 2.6) * (d / 2 - 0.03);
-    ice[i % 2].push(tumble(chunk(0.017 + scatter(n, 6) * 0.007, n), n, u * (w / 2) * 0.92, t * h, spread(n, 7) * 2 * room));
-  }
-  const shell = pouch(w, h, d, film, { crumple: 0.0035, seed });
-  shell.renderOrder = 1;
-  const print = solid('#ffffff', 0.35, { map: L.paint(700, (700 * h) / w, F.rockIce), transparent: true, alphaTest: 0.3 });
-  const surface = pouchGeometry(w, h, d + 0.005, { crumple: 0.0035, seed });
-  const art = part(surface, [print, new THREE.MeshBasicMaterial({ visible: false })]);
-  art.renderOrder = 2;
-  return group(part(mergeGeometries(ice[0]), paleIce), part(mergeGeometries(ice[1]), blueIce), shell, art);
 }
 
 // ---------- 선반
@@ -222,21 +187,6 @@ function porkPack() {
   return meatTray('#f4f4f0', strips, F.priceLabel('돼지고기', '한돈 삼겹살 · 냉동', '#d2607a'));
 }
 
-function basket(w, h, d) {
-  const wall = clear('#cfe6ee', 0.32), rim = solid('#dfeaec', 0.4), g = new THREE.Group();
-  g.add(part(new THREE.BoxGeometry(w, 0.004, d), solid('#dcebf0', 0.5), 0, 0.002, -d / 2));
-  for (const z of [0, -d]) {
-    const face = part(new THREE.BoxGeometry(w, h, 0.004), wall, 0, h / 2, z);
-    face.renderOrder = 3;
-    g.add(face, part(new RoundedBoxGeometry(w + 0.004, 0.008, 0.008, 3, 0.003), rim, 0, h, z));
-  }
-  for (const s of [-1, 1]) g.add(
-    part(new THREE.BoxGeometry(0.004, h, d), wall, s * w / 2, h / 2, -d / 2),
-    part(new RoundedBoxGeometry(0.008, 0.008, d, 3, 0.003), rim, s * w / 2, h, -d / 2),
-  );
-  return g;
-}
-
 function pizzaBox() {
   const s = 0.29, d = 0.034;
   const front = map(900, 900, F.pizza), edge = map(900, 106, F.pizzaEdge), side = solid('#b81d18', 0.6);
@@ -254,7 +204,8 @@ function set(target, item, x, y, z, { turn = 0, lean = 0, roll = 0 } = {}) {
 export function createFreezerContents(tiers) {
   const g = new THREE.Group();
   g.name = 'freezer-contents';
-  const [meat, bags, rice, rock, ice] = tiers.map(({ floor }) => floor + 0.0005);
+  const [bottom, bags, rice, rock, ice] = tiers.map(({ floor }) => floor + 0.0005);
+  const meat = bottom + DRAWER.floor;
 
   set(g, iceBin(), 0, ice, -0.185);
   set(g, iceTray(), -0.112, ice + 0.112, -0.2, { turn: 0.03 });
@@ -263,8 +214,7 @@ export function createFreezerContents(tiers) {
     g.add(part(new THREE.BoxGeometry(s ? 0.02 : 0.026, 0.004, 0.3), solid('#c3cfcf', 0.4), s * 0.218, ice + 0.11, -0.34));
   }
 
-  set(g, rockIceBag(1), -0.112, rock, -0.25, { turn: 0.08, lean: 0.08 });
-  set(g, rockIceBag(2), 0.108, rock, -0.275, { turn: -0.12, lean: 0.1, roll: -0.02 });
+  set(g, rockIcePile(), 0, rock, -0.315);
 
   // 냉동밥 여섯 통: 세 개씩 두 줄. 마지막에 넣은 것일수록 삐뚤다
   const lids = ['#7fb0c4', '#7fb0c4', '#e9eeec', '#e9eeec', '#7fb0c4', '#d99a86'];
@@ -272,36 +222,69 @@ export function createFreezerContents(tiers) {
     const column = i % 2, level = Math.floor(i / 2);
     set(g, riceBox(i === 1 || i === 4 ? 'mixed' : 'white', color), -0.148 + column * 0.153 + spread(i, 8) * 0.004, rice + level * RICE_STEP, -0.235 - scatter(i, 9) * 0.012, { turn: spread(i, 6) * 0.07 * (level + 1) });
   });
-  set(g, blueberryBag(), 0.152, rice, -0.225, { turn: -0.1, lean: 0.05 });
+  set(g, breadLoaf(), 0.16, rice, -0.205, { turn: 0.08 });
 
-  set(g, manduBag(1), -0.112, bags, -0.225, { turn: 0.07, lean: 0.07 });
-  set(g, manduBag(2), -0.085, bags, -0.32, { turn: -0.05, lean: 0.07 });
-  set(g, breadLoaf(), 0.112, bags, -0.21, { turn: 0.55 });
+  // 왼쪽에 블루베리, 오른쪽 앞에 아이스크림 통, 그 뒤로 키 큰 만두 봉지
+  set(g, blueberryBag(), -0.146, bags, -0.225, { turn: 0.06, lean: 0.05 });
+  set(g, iceCreamBox(), 0.108, bags, -0.262, { turn: -0.02 });
+  set(g, manduBag(1), 0.088, bags, -0.41, { turn: -0.04, lean: 0.07 });
+  set(g, manduBag(2), 0.03, bags, -0.505, { turn: 0.05, lean: 0.07 });
 
-  set(g, basket(0.436, 0.05, 0.14), 0, meat, -0.17);
-  set(g, porkPack(), 0.122, meat + 0.005, -0.198, { turn: -0.05, lean: 0.2 });
-  set(g, steakPack(), -0.108, meat + 0.005, -0.198, { turn: 0.06, lean: 0.2 });
-  set(g, steakPack(), -0.085, meat + 0.005, -0.24, { turn: -0.03, lean: 0.2 });
-  set(g, porkPack(), 0.105, meat + 0.005, -0.24, { turn: 0.04, lean: 0.2 });
+  // 맨 아래 칸은 투명 서랍이다. 고기 팩을 앞에 세우고 피자는 뒤에 기대 둔다
+  set(g, porkPack(), 0.122, meat, -0.206, { turn: -0.05, lean: 0.2 });
+  set(g, steakPack(), -0.108, meat, -0.206, { turn: 0.06, lean: 0.2 });
+  set(g, steakPack(), -0.085, meat, -0.248, { turn: -0.03, lean: 0.2 });
+  set(g, porkPack(), 0.105, meat, -0.248, { turn: 0.04, lean: 0.2 });
   set(g, pizzaBox(), -0.06, meat, -0.37, { turn: 0.04, lean: 0.12 });
   set(g, pizzaBox(), 0.06, meat, -0.42, { turn: -0.03, lean: 0.12 });
+  return g;
+}
+
+// 낱개 아이스크림을 눕혀 모아 둔 투명 통. 원점은 바닥 중앙이다
+function iceCreamBox() {
+  const w = 0.226, d = 0.182, h = 0.088, t = 0.004;
+  const wall = clear('#d5e9ef', 0.3), rim = clear('#a6cbd8', 0.8), g = new THREE.Group();
+  // 길이의 가운데를 축으로 눕힌다. lean이 90도면 앞면이 위를 보고, 작을수록 앞으로 기운다
+  const lay = (item, length, x, y, z, rotation) => {
+    item.position.y = -length / 2;
+    set(g, group(item), x, y, z, rotation);
+  };
+  const quarter = Math.PI / 2;
+  // 바닥: 붕어싸만코와 메로나가 엇갈려 깔리고
+  lay(samanco(3), 0.165, -0.012, 0.021, -0.038, { roll: quarter, lean: 1.5, turn: 0.07 });
+  lay(melonaBar(1), 0.168, 0.012, 0.02, 0.05, { roll: -quarter, lean: 1.42, turn: -0.06 });
+  // 그 위에 월드콘이 서로 반대로 눕고
+  lay(cone(0.3), 0.165, 0.008, 0.062, 0.048, { roll: quarter - 0.17, turn: 0.1 });
+  lay(cone(1.4), 0.165, -0.006, 0.066, -0.04, { roll: -quarter + 0.17, turn: 0.16 });
+  // 맨 위에 던져 넣은 것들은 비스듬히 걸쳐진다
+  lay(melonaBar(2), 0.168, -0.03, 0.113, 0.03, { roll: quarter + 0.12, lean: 1.0, turn: 0.42 });
+  lay(samanco(4), 0.165, 0.034, 0.125, -0.036, { roll: -quarter + 0.2, lean: 0.95, turn: -0.3 });
+
+  const add = (order, ...parts) => { for (const p of parts) { p.renderOrder = order; g.add(p); } };
+  add(2, part(new THREE.BoxGeometry(w, t, d), solid('#dcebf0', 0.5), 0, t / 2, 0));
+  for (const s of [-1, 1]) {
+    add(3, part(new THREE.BoxGeometry(w, h, t), wall, 0, h / 2, s * (d / 2 - t / 2)), part(new THREE.BoxGeometry(t, h, d), wall, s * (w / 2 - t / 2), h / 2, 0));
+    add(4, part(new RoundedBoxGeometry(w + 0.006, 0.009, 0.009, 3, 0.003), rim, 0, h, s * (d / 2)), part(new RoundedBoxGeometry(0.009, 0.009, d, 3, 0.003), rim, s * (w / 2), h, 0));
+  }
   return g;
 }
 
 // ---------- 문
 
 const chiliArt = F.grains('#b8281a', ['#d23a22', '#8f1a12', '#e0532c', '#a52016'], 5200, 2.4, 1.6);
+const perillaArt = F.grains('#75685a', ['#94866f', '#544a3f', '#a89a83', '#675b4d'], 5200, 3.1, 1.15);
+const garlicArt = F.grains('#efe4c0', ['#fbf5df', '#e3d29d', '#fffdf2', '#d9c78f'], 1500, 6, 1.5);
 const sesameArt = F.grains('#c89a55', ['#e9cd94', '#dcb876', '#b98743', '#f1dcae'], 3400, 4, 1.9);
 
 function sesameJar() {
   const { object, radiusAt } = jar({ r: 0.036, h: 0.125, fill: map(900, 512, sesameArt, 0.7), lid: solid('#e7ece8', 0.4) });
-  object.add(sticker(radiusAt, 0.05, 0.1, 2.2, F.sesame));
+  object.add(sticker(radiusAt, 0.064, 0.088, 0.95, F.blankLabel, { tilt: -0.03 }));
   return object;
 }
 
 function chiliJar() {
   const { object, radiusAt } = jar({ r: 0.034, h: 0.105, fill: map(900, 512, chiliArt, 0.8), lid: solid('#c3372c', 0.4) });
-  object.add(sticker(radiusAt, 0.056, 0.08, 1.7, L.handwrittenTape('고춧가루'), { tilt: 0.05 }));
+  object.add(sticker(radiusAt, 0.056, 0.078, 0.95, F.blankLabel, { tilt: 0.05 }));
   return object;
 }
 
@@ -312,17 +295,6 @@ function chocoCan() {
     sticker(() => r, 0.002, h - 0.002, Math.PI * 2, F.chocoPowder),
     cylinder(r + 0.002, 0.02, solid('#5a2c14', 0.45), h - 0.006),
   );
-}
-
-// 속이 비치는 지퍼백에 담긴 가루. 앞면은 +z
-function zipBag(w, h, d, contents, label, seed) {
-  const inner = pouch(w - 0.01, h * 0.72, d - 0.014, contents, { standing: true, seed, crumple: 0.0015 });
-  const shell = pouch(w, h, d, film, { standing: true, seed });
-  shell.renderOrder = 1;
-  const tag = part(new THREE.PlaneGeometry(w * 0.6, w * 0.36), map(600, 360, label), 0.002, h * 0.53, d / 2 + 0.004);
-  tag.rotation.z = -0.04;
-  tag.renderOrder = 2;
-  return group(inner, shell, tag, part(new RoundedBoxGeometry(w * 0.97, 0.005, 0.004, 2, 0.0015), solid('#4e8fc7', 0.4), 0, h * 0.93, 0));
 }
 
 const wider = (bottom, top, h) => (y) => lerp(bottom, top, y / h); // 위로 갈수록 넓어지는 종이컵
@@ -339,13 +311,15 @@ function iceCreamCup(bottom, top, h, draw, lidColor) {
 const pint = (flavour, accent) => iceCreamCup(0.038, 0.045, 0.096, F.haagenDazs(flavour, accent), '#6d1230');
 const miniCup = (flavour, accent) => iceCreamCup(0.029, 0.035, 0.048, F.haagenDazs(flavour, accent), '#6d1230');
 
-function cone() {
+function cone(spin) {
   const h = 0.165, radiusAt = wider(0.004, 0.031, h);
-  return group(
+  const g = group(
     lathe(radiusAt, h, solid('#1f3f94', 0.4)),
     sticker(radiusAt, 0.012, h - 0.001, Math.PI * 2, F.worldCone),
     cylinder(0.0325, 0.006, solid('#d42a2a', 0.4), h - 0.003),
   );
+  g.rotation.y = spin;
+  return group(g);
 }
 
 const melonaBar = (seed) => pouch(0.062, 0.168, 0.026, map(360, 975, F.melona, 0.3), { seed, crumple: 0.0015 });
@@ -377,25 +351,24 @@ export function createFreezerDoorBins() {
   place(spices, chocoCan(), { x: 0.024, z: -0.056, turn: -0.3, face });
   place(spices, chiliJar(), { x: -0.1, z: -0.064, turn: 0.45, face });
 
-  const pints = bin(LIPS.pints);
-  const upper = miniCup('마카다미아', '#c8963e');
-  upper.position.y = 0.0555;
-  place(pints, pint('바닐라', '#d9b45a'), { x: 0.142, z: -0.06, turn: -0.85, face });
-  place(pints, pint('스트로베리', '#d4567a'), { x: 0.036, z: -0.056, turn: -1.9, face });
-  place(pints, miniCup('녹차', '#6d9a45'), { x: -0.104, z: -0.058, turn: -1.2, face });
-  place(pints, upper, { x: -0.1, z: -0.06, turn: 2.0, face });
+  const pints = bin(LIPS.pints); // 비워 둔 칸
 
   const powders = bin(LIPS.powders);
-  place(powders, zipBag(0.185, 0.215, 0.075, map(900, 900, chiliArt, 0.85), F.chiliPowder, 2), { x: 0.09, z: -0.058, ...flat(-0.06) });
-  place(powders, zipBag(0.14, 0.175, 0.062, map(700, 700, sesameArt, 0.75), F.sesame, 5), { x: -0.098, z: -0.06, ...flat(0.1), lean: -0.03 });
+  const label = map(384, 250, F.blankLabel, 0.75);
+  // 고운 가루: 아래로 몰려 불룩하고 빈 윗부분이 뒤로 넘어간다
+  place(powders, zipBag({
+    w: 0.158, h: 0.215, d: 0.074, level: 0.56, belly: 0.5, tilt: 0.045, flop: 0.75, lump: 0.0016, seed: 2, label, contents: map(900, 900, chiliArt, 0.9),
+  }), { x: 0.112, z: -0.057, ...flat(-0.05) });
+  // 구르는 알곡: 바닥에 더 낮고 넓게 퍼진다
+  place(powders, zipBag({
+    w: 0.128, h: 0.18, d: 0.07, level: 0.44, belly: 0.36, tilt: -0.05, flop: -0.6, lump: 0.0009, seed: 5, label, contents: map(700, 700, perillaArt, 0.6),
+  }), { x: -0.028, z: -0.062, ...flat(0.07) });
+  // 납작하게 펴서 얼린 다진마늘: 판처럼 단단해 기대어 선다
+  place(powders, zipBag({
+    w: 0.128, h: 0.178, d: 0.019, level: 0.8, belly: 0, tilt: 0.01, flop: 0.3, grid: true, lump: 0.0007, seed: 8, label, contents: map(700, 900, garlicArt, 0.7),
+  }), { x: -0.132, z: -0.042, ...flat(-0.1), lean: 0.03 });
 
-  const bars = bin(LIPS.bars);
-  place(bars, melonaBar(1), { x: 0.155, z: -0.074, ...flat(-0.08), lean: 0.05 });
-  place(bars, melonaBar(2), { x: 0.118, z: -0.038, ...flat(0.1), lean: -0.06 });
-  place(bars, samanco(3), { x: 0.052, z: -0.07, ...flat(0.05), lean: -0.03 });
-  place(bars, samanco(4), { x: 0.012, z: -0.032, ...flat(-0.08), lean: -0.08 });
-  place(bars, cone(), { x: -0.085, z: -0.062, turn: -0.9, face, lean: 0.06, r: 0.004 });
-  place(bars, cone(), { x: -0.158, z: -0.05, turn: -1.7, face, lean: -0.03, r: 0.004 });
+  const bars = bin(LIPS.bars); // 아이스크림을 안쪽 통으로 옮겨 비어 있다
 
   const tubs = bin(LIPS.tubs);
   place(tubs, iceCreamCup(0.043, 0.0505, 0.115, F.together, '#f3bf2e'), { x: 0.118, z: -0.058, turn: -1.35, face });

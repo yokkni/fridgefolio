@@ -158,3 +158,8 @@ export function place(target, item, { x, z = -0.058, turn = 0, face = LABEL_TURN
   holder.scale.setScalar(scale);
   target.add(holder);
 }
+
+// i마다 다른 방향으로 굴려 (x, y, z)에 놓은 도형
+export const tumble = (geometry, i, x, y, z) => geometry
+  .applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(scatter(i, 1) * 6, scatter(i, 2) * 6, scatter(i, 3) * 6)))
+  .translate(x, y, z);

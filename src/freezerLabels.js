@@ -102,24 +102,8 @@ export function blueberries(ctx, w, h) {
   fill(ctx, '#e9eefb', 0, 0, w, h);
   fill(ctx, '#3b3f96', 0, 0, w, h * 0.4);
   fill(ctx, '#ffffff', 0, h * 0.065, w, h * 0.008); // 지퍼 자리
-  text(ctx, 'FROZEN', w / 2, h * 0.13, h * 0.045, '#c9d3ff');
-  text(ctx, '블루베리', w / 2, h * 0.235, h * 0.13, '#ffffff', { weight: 900, max: w * 0.84 });
-  text(ctx, 'BLUEBERRIES', w / 2, h * 0.34, h * 0.05, '#ffffff', { max: w * 0.7 });
   for (let i = 0; i < 95; i++) berry(ctx, next() * w, h * (0.47 + (i / 95) * 0.52), w * 0.07, ['#39407f', '#2d3270', '#4a5299'][i % 3]);
   frost(ctx, w, h, 60);
-  polygon(ctx, [[w * 0.6, h * 0.42], [w * 0.95, h * 0.42], [w * 0.95, h * 0.5], [w * 0.6, h * 0.5]], '#ffffff');
-  text(ctx, '1kg', w * 0.775, h * 0.462, h * 0.055, '#3b3f96', { weight: 900 });
-}
-
-// 투명한 봉지 위에 찍힌 글자만 그린다(바탕은 투명)
-export function rockIce(ctx, w, h) {
-  ctx.beginPath();
-  ctx.roundRect(w * 0.16, h * 0.24, w * 0.68, h * 0.42, h * 0.06);
-  ctx.fillStyle = '#1769c0';
-  ctx.fill();
-  text(ctx, '단단하고 천천히 녹는', w / 2, h * 0.31, h * 0.055, '#d3ecff', { max: w * 0.56 });
-  text(ctx, '돌얼음', w / 2, h * 0.455, h * 0.21, '#ffffff', { weight: 900, max: w * 0.6 });
-  text(ctx, '식용얼음 · 3kg', w / 2, h * 0.6, h * 0.055, '#ffffff');
 }
 
 export function breadLabel(ctx, w, h) {
@@ -189,25 +173,12 @@ export function perillaOil(ctx, w, h) {
   }
 }
 
-export function sesame(ctx, w, h) {
-  fill(ctx, '#fff8e6', 0, 0, w, h);
-  fill(ctx, '#d38b2a', 0, 0, w, h * 0.2);
-  text(ctx, '볶음', w / 2, h * 0.1, h * 0.13, '#ffffff');
-  text(ctx, '통깨', w / 2, h * 0.53, h * 0.46, '#6a3e10', { font: MYUNGJO, weight: 900, stroke: '#6a3e10', strokeWidth: 4 });
-  grainsAlong(ctx, w, h * 0.88);
-}
-
-function grainsAlong(ctx, w, y) {
-  const next = dice(8);
-  for (let i = 0; i < 44; i++) ellipse(ctx, next() * w, y + (next() - 0.5) * w * 0.05, w * 0.012, w * 0.006, i % 2 ? '#e0bd7c' : '#c89a50', null, 0, next() * 3);
-}
-
-export function chiliPowder(ctx, w, h) {
-  fill(ctx, '#fff3e6', 0, 0, w, h);
-  fill(ctx, '#b51f17', 0, h * 0.78, w, h * 0.22);
-  text(ctx, '국산 태양초', w / 2, h * 0.18, h * 0.16, '#b51f17');
-  text(ctx, '고춧가루', w / 2, h * 0.5, h * 0.36, '#b51f17', { weight: 900, max: w * 0.86 });
-  text(ctx, '김치용 · 양념용', w / 2, h * 0.89, h * 0.12, '#ffffff');
+// 아무것도 적지 않은 작은 종이 라벨지
+export function blankLabel(ctx, w, h) {
+  fill(ctx, '#fdfaf1', 0, 0, w, h);
+  ctx.strokeStyle = '#d9cfb8';
+  ctx.lineWidth = h * 0.03;
+  ctx.strokeRect(h * 0.09, h * 0.09, w - h * 0.18, h * 0.82);
 }
 
 export function chocoPowder(ctx, w, h) {

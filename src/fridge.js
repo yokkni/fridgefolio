@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createDoorBins } from './doorBins.js';
 import { createFreezerContents, createFreezerDoorBins } from './freezer.js';
+import { DRAWER, createDrawer } from './drawer.js';
 import { createDisplay, DISPLAY } from './display.js';
 
 // 단위는 대략 미터. 원점은 바닥 위, 문 앞면의 가로 중앙이다(z = 0이 문 앞면).
@@ -183,6 +184,10 @@ export function createFridge({ anisotropy }) {
     lamp.position.set(0, cavityHeight - 0.12, -0.16);
     interior.add(lamp);
     addShelves(interior, { width: cavity.width, height: cavityHeight, depth: cavityDepth, split: spec.name === 'freezer' && ICE_SHELF }, shelfMaterials);
+    const drawer = createDrawer(cavity.width, interior.userData.tiers[0].height, cavityDepth);
+    drawer.name = `${spec.name}-drawer`;
+    drawer.position.z = -DRAWER.setback;
+    interior.add(drawer);
     if (spec.name === 'freezer') interior.add(createFreezerContents(interior.userData.tiers));
 
     // 문: 바깥쪽 모서리의 경첩을 축으로 회전한다
